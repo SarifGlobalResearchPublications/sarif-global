@@ -3,15 +3,46 @@
 import { useEffect, useRef } from "react";
 import Image from "next/image";
 import { GraduationCap } from "lucide-react";
-import { MENTORS_EXECUTIVE_TEAM } from "@/data/leadership";
+import { MENTORS_EXECUTIVE_TEAM, type MentorProfile } from "@/data/leadership";
 import { cn } from "@/lib/cn";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
+import type { TeamMemberRecord } from "@/types/cms";
+
+interface MentorsTeamSectionProps {
+  readonly members?: TeamMemberRecord[] | null;
+}
+
+function getFallbackInitials(name: string): string {
+  const parts = name
+    .replace(/\b(Mr|Ms|Mrs|Dr|Prof)\.?\b/gi, "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "SR";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 /**
  * Compact, modern Our Mentors & Executive Team section featuring horizontal
- * profile cards with portraits, gold role badges, centered 7th card, and GSAP reveal.
+ * profile cards with portraits, gold role badges, adaptive grid centering, and GSAP reveal.
  */
-export function MentorsTeamSection() {
+export function MentorsTeamSection({ members }: MentorsTeamSectionProps) {
+  const dbMentors: MentorProfile[] = (members ?? [])
+    .filter((m) => m.member_type === "mentor" || m.member_type === "executive")
+    .map((m) => ({
+      id: m.id,
+      name: m.name,
+      role: m.designation,
+      bio: m.biography,
+      imageSrc: m.photo_url || undefined,
+      imageAlt: m.photo_alt || `${m.name}, ${m.designation}`,
+      initials: m.initials || getFallbackInitials(m.name),
+    }));
+
+  const teamMembers: readonly MentorProfile[] =
+    dbMentors.length > 0 ? dbMentors : MENTORS_EXECUTIVE_TEAM;
+
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -96,10 +127,12 @@ export function MentorsTeamSection() {
           </p>
         </div>
 
-        {/* Compact Horizontal Profile Cards Grid (3+3+1 on Desktop) */}
+        {/* Compact Horizontal Profile Cards Grid */}
         <div className="mt-7 grid grid-cols-1 gap-3.5 sm:mt-8 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 lg:gap-4">
-          {MENTORS_EXECUTIVE_TEAM.map((member, index) => {
-            const isLastCentered = index === MENTORS_EXECUTIVE_TEAM.length - 1;
+          {teamMembers.map((member, index) => {
+            const isLast = index === teamMembers.length - 1;
+            const isSingleLastOnSm = isLast && teamMembers.length % 2 === 1;
+            const isSingleLastOnLg = isLast && teamMembers.length % 3 === 1;
 
             return (
               <article
@@ -107,8 +140,12 @@ export function MentorsTeamSection() {
                 data-mentor-card
                 className={cn(
                   "group relative flex items-center gap-4 overflow-hidden rounded-xl border border-soft-grey bg-white p-3.5 shadow-card transition-all duration-300 hover:-translate-y-0.5 hover:border-gold/60 hover:shadow-card-hover sm:gap-4 sm:p-4",
-                  isLastCentered &&
-                    "sm:col-span-2 sm:mx-auto sm:w-full sm:max-w-[calc(50%-0.5rem)] lg:col-span-1 lg:col-start-2 lg:max-w-none"
+                  isSingleLastOnSm &&
+                    "sm:col-span-2 sm:mx-auto sm:w-full sm:max-w-[calc(50%-0.5rem)]",
+                  isSingleLastOnLg
+                    ? "lg:col-span-1 lg:col-start-2 lg:max-w-none"
+                    : isSingleLastOnSm &&
+                        "lg:col-span-1 lg:mx-0 lg:max-w-none"
                 )}
               >
                 {/* Subtle Left Gold Accent Bar on Hover */}

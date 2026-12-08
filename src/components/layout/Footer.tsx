@@ -6,12 +6,14 @@ import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
+import type { WebsiteSettingsRecord } from "@/types/cms";
 
 const FOOTER_LINKS = [
   { label: "Home", href: "/" },
   { label: "About SARIF", href: "/about" },
   { label: "Our Services", href: "/services" },
   { label: "Activities", href: "/activities" },
+  { label: "Gallery", href: "/gallery" },
   { label: "Membership", href: "/membership" },
   { label: "Contact", href: "/contact" },
 ] as const;
@@ -28,7 +30,11 @@ const FOOTER_MOTTO = [
  * Institutional footer for SARIF featuring the warm ivory four-column layout,
  * contact details, social links, dark navy copyright bar, and GSAP reveal.
  */
-export function Footer() {
+export function Footer({
+  settings,
+}: {
+  settings?: WebsiteSettingsRecord | null;
+}) {
   const footerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -138,7 +144,7 @@ export function Footer() {
             <ul className="mt-4 space-y-3.5">
               <li>
                 <a
-                  href="mailto:globalresearchpublications809@gmail.com"
+                  href={`mailto:${settings?.contact_email || "globalresearchpublications809@gmail.com"}`}
                   className="group flex items-start gap-3 font-body text-sm font-medium text-charcoal/85 transition-colors duration-200 hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
                 >
                   <Mail
@@ -146,20 +152,20 @@ export function Footer() {
                     aria-hidden="true"
                   />
                   <span className="break-all sm:break-normal">
-                    globalresearchpublications809@gmail.com
+                    {settings?.contact_email || "globalresearchpublications809@gmail.com"}
                   </span>
                 </a>
               </li>
               <li>
                 <a
-                  href="tel:+919906951084"
+                  href={`tel:${(settings?.contact_phone || "+919906951084").replace(/\s+/g, "")}`}
                   className="group flex items-center gap-3 font-body text-sm font-medium text-charcoal/85 transition-colors duration-200 hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
                 >
                   <Phone
                     className="h-4 w-4 shrink-0 text-gold transition-transform duration-200 group-hover:scale-110"
                     aria-hidden="true"
                   />
-                  <span>+91 9906951084</span>
+                  <span>{settings?.contact_phone || "+91 9906951084"}</span>
                 </a>
               </li>
               <li className="flex items-start gap-3 font-body text-sm font-medium text-charcoal/85">
@@ -167,7 +173,7 @@ export function Footer() {
                   className="mt-0.5 h-4 w-4 shrink-0 text-gold"
                   aria-hidden="true"
                 />
-                <span>Budgam, 191111 &ndash; Jammu and Kashmir</span>
+                <span>{settings?.office_address || "Budgam, 191111- Jammu and Kashmir"}</span>
               </li>
             </ul>
           </div>
@@ -183,7 +189,7 @@ export function Footer() {
             <div className="mt-4 flex items-center gap-3">
               {/* LinkedIn */}
               <a
-                href="https://www.linkedin.com"
+                href={settings?.linkedin_url || "https://www.linkedin.com/in/global-research-publications-01871a39b?utm_source=share_via&utm_content=profile&utm_medium=member_android"}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Follow SARIF on LinkedIn"
@@ -201,7 +207,7 @@ export function Footer() {
 
               {/* WhatsApp */}
               <a
-                href="https://wa.me/919906951084"
+                href={settings?.whatsapp_url || "https://chat.whatsapp.com/IIrMuQvMHqF5DrQMK17qrM"}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Connect with SARIF on WhatsApp"
@@ -225,7 +231,7 @@ export function Footer() {
       <div className="border-t border-navy/10 bg-navy-dark text-ivory">
         <div className="mx-auto flex w-full max-w-[1380px] flex-col items-center justify-between gap-2.5 px-5 py-4 text-center sm:flex-row sm:px-6 sm:text-left lg:px-10">
           <p className="font-body text-xs text-ivory/85 sm:text-[13px]">
-            &copy; 2026 {siteConfig.shortName}. All Rights Reserved.
+            {settings?.footer_copyright || `© 2026 ${siteConfig.shortName}. All Rights Reserved.`}
           </p>
 
           <p className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-body text-xs font-medium text-ivory/90 sm:justify-end sm:text-[13px]">

@@ -74,10 +74,14 @@ const INITIAL_JOIN_STATE: JoinFormState = {
 export function JoinModalProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [honeypot, setHoneypot] = useState("");
   const [formState, setFormState] = useState<JoinFormState>(INITIAL_JOIN_STATE);
 
   const openJoinModal = useCallback(() => {
     setSubmitted(false);
+    setSubmitError(null);
     setIsOpen(true);
   }, []);
 
@@ -104,9 +108,35 @@ export function JoinModalProvider({ children }: { children: ReactNode }) {
     };
   }, [isOpen]);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmitted(true);
+    setSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const response = await fetch("/api/public/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...formState,
+          website: honeypot,
+          consent: true,
+          source: "website_modal",
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setSubmitError(
+          data.error || "Unable to submit application. Please try again."
+        );
+        return;
+      }
+      setSubmitted(true);
+    } catch {
+      setSubmitError("Network error while submitting. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -227,6 +257,22 @@ export function JoinModalProvider({ children }: { children: ReactNode }) {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {/* Honeypot anti-spam field */}
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    className="hidden"
+                    aria-hidden="true"
+                  />
+                  {submitError && (
+                    <div className="rounded-[5px] border border-red-200 bg-red-50 px-3.5 py-2.5 font-body text-xs text-red-700">
+                      {submitError}
+                    </div>
+                  )}
                   <p className="font-body text-sm leading-relaxed text-charcoal/80">
                     Fill in your details below to apply for SARIF membership and
                     connect with our multidisciplinary research network.
@@ -404,9 +450,14 @@ export function JoinModalProvider({ children }: { children: ReactNode }) {
                   {/* Submit Button */}
                   <button
                     type="submit"
-                    className="group inline-flex w-full items-center justify-center gap-2.5 rounded-[5px] bg-gradient-to-r from-gold to-gold-light px-6 py-3 font-body text-sm font-semibold tracking-wide text-navy-dark shadow-gold transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
+                    disabled={submitting}
+                    className="group inline-flex w-full items-center justify-center gap-2.5 rounded-[5px] bg-gradient-to-r from-gold to-gold-light px-6 py-3 font-body text-sm font-semibold tracking-wide text-navy-dark shadow-gold transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 disabled:opacity-60"
                   >
-                    <span>Submit Membership Application</span>
+                    <span>
+                      {submitting
+                        ? "Submitting Application..."
+                        : "Submit Membership Application"}
+                    </span>
                     <ArrowRight
                       className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
                       aria-hidden="true"

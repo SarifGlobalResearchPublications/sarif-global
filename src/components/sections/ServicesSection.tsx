@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { SERVICES } from "@/data/services";
+import { SERVICES, type ServiceItem } from "@/data/services";
 import { cn } from "@/lib/cn";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
+import type { ServiceRecord } from "@/types/cms";
 
 interface ServicesSectionProps {
   readonly compact?: boolean;
+  readonly services?: ServiceRecord[] | null;
 }
 
 /**
@@ -18,7 +20,21 @@ interface ServicesSectionProps {
  * - Tablet (sm - md): Balanced 2 + 3 bento grid
  * - Desktop (lg+): Five-panel diagonal showcase matching the institutional design
  */
-export function ServicesSection({ compact = false }: ServicesSectionProps) {
+export function ServicesSection({
+  compact = false,
+  services,
+}: ServicesSectionProps) {
+  const serviceItems: readonly ServiceItem[] =
+    services && services.length > 0
+      ? services.map((s) => ({
+          id: s.id,
+          titleLine1: s.title_line_1 || s.title,
+          titleLine2: s.title_line_2 || "",
+          imageSrc: s.image_url,
+          imageAlt: s.image_alt || s.title,
+          href: s.cta_url || `/services#${s.slug}`,
+        }))
+      : SERVICES;
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Array<HTMLAnchorElement | null>>([]);
@@ -89,7 +105,7 @@ export function ServicesSection({ compact = false }: ServicesSectionProps) {
   };
 
   const scrollToCard = (index: number) => {
-    const clampedIndex = Math.max(0, Math.min(SERVICES.length - 1, index));
+    const clampedIndex = Math.max(0, Math.min(serviceItems.length - 1, index));
     const card = cardRefs.current[clampedIndex];
     if (!card) return;
 
@@ -148,7 +164,7 @@ export function ServicesSection({ compact = false }: ServicesSectionProps) {
             compact ? "sm:mt-9 lg:mt-10" : "sm:mt-12 lg:mt-14"
           )}
         >
-          {SERVICES.map((service, index) => (
+          {serviceItems.map((service, index) => (
             <Link
               key={service.id}
               ref={(el) => {
@@ -174,6 +190,7 @@ export function ServicesSection({ compact = false }: ServicesSectionProps) {
                 fill
                 sizes="(min-width: 1024px) 22vw, (min-width: 640px) 45vw, 78vw"
                 className="object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
+                unoptimized={service.imageSrc.startsWith("http")}
               />
 
               {/* Deep Navy Bottom Gradient Overlay for WCAG Contrast */}
@@ -224,7 +241,7 @@ export function ServicesSection({ compact = false }: ServicesSectionProps) {
             role="tablist"
             aria-label="Service slides"
           >
-            {SERVICES.map((service, index) => {
+            {serviceItems.map((service, index) => {
               const isActive = activeIndex === index;
               return (
                 <button
@@ -258,7 +275,7 @@ export function ServicesSection({ compact = false }: ServicesSectionProps) {
             <button
               type="button"
               onClick={() => scrollToCard(activeIndex + 1)}
-              disabled={activeIndex === SERVICES.length - 1}
+              disabled={activeIndex === serviceItems.length - 1}
               aria-label="Next service"
               className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-soft-grey bg-white text-navy shadow-sm transition-colors hover:border-gold disabled:opacity-40"
             >

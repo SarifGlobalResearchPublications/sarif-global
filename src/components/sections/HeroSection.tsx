@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
+import { buildHeroHeadingLines } from "@/lib/hero";
+import type { HeroSectionData } from "@/types/cms";
 
 const HERO_HEADLINE_LINES = [
   { text: "Scholarly", highlight: null },
@@ -16,8 +18,23 @@ const HERO_HEADLINE_LINES = [
  * Editorial hero section for SARIF featuring the campus clock tower photography,
  * navy-to-photo atmospheric gradient, gold/ivory organic wave base, and GSAP entrance choreography.
  */
-export function HeroSection() {
+export function HeroSection({ hero }: { hero?: HeroSectionData | null }) {
   const sectionRef = useRef<HTMLElement>(null);
+  const headlineLines = hero?.heading
+    ? buildHeroHeadingLines(hero.heading)
+    : HERO_HEADLINE_LINES;
+  const heroImage =
+    hero?.image_url || "/images/hero/Sunny Campus Clock Tower Building.png";
+  const heroAlt =
+    hero?.image_alt ||
+    "Sunlit university campus clock tower building surrounded by green trees";
+  const heroDesc =
+    hero?.description ||
+    "A collaborative platform for academic advancement, research support, scientific communication, intellectual property awareness and data analytics.";
+  const primaryCtaText = hero?.primary_cta_text || "Explore Our Services";
+  const primaryCtaUrl = hero?.primary_cta_url || "/services";
+  const secondaryCtaText = hero?.secondary_cta_text || "About SARIF";
+  const secondaryCtaUrl = hero?.secondary_cta_url || "/about";
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -128,12 +145,13 @@ export function HeroSection() {
             className="relative h-full w-full will-change-transform"
           >
             <Image
-              src="/images/hero/Sunny Campus Clock Tower Building.png"
-              alt="Sunlit university campus clock tower building surrounded by green trees"
+              src={heroImage}
+              alt={heroAlt}
               fill
               priority
               sizes="(min-width: 1024px) 66vw, 100vw"
               className="object-cover object-right"
+              unoptimized={heroImage.startsWith("http")}
             />
           </div>
         </div>
@@ -165,7 +183,7 @@ export function HeroSection() {
             id="sarif-hero-heading"
             className="font-heading text-[1.85rem] font-semibold leading-[1.12] tracking-[-0.015em] text-white sm:text-[2.75rem] md:text-[3.125rem] lg:text-[3.35rem] xl:text-[3.625rem]"
           >
-            {HERO_HEADLINE_LINES.map((line) => (
+            {headlineLines.map((line) => (
               <span
                 key={line.text}
                 data-hero-line
@@ -194,27 +212,25 @@ export function HeroSection() {
             data-hero-desc
             className="mx-auto max-w-md font-body text-sm leading-[1.65] text-ivory/90 sm:mx-0 sm:max-w-lg sm:text-base lg:text-[1.0625rem]"
           >
-            A collaborative platform for academic advancement, research support,
-            scientific communication, intellectual property awareness and data
-            analytics.
+            {heroDesc}
           </p>
 
           {/* Action Buttons */}
           <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
             <Link
-              href="/services"
+              href={primaryCtaUrl}
               data-hero-cta
               className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-button bg-gold-light px-6 py-3 font-body text-sm font-semibold tracking-wide text-navy-dark shadow-gold transition-all duration-200 hover:-translate-y-0.5 hover:bg-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-navy sm:w-auto"
             >
-              Explore Our Services
+              {primaryCtaText}
             </Link>
 
             <Link
-              href="/about"
+              href={secondaryCtaUrl}
               data-hero-cta
               className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-button border border-ivory/45 bg-navy-dark/55 px-6 py-3 font-body text-sm font-semibold tracking-wide text-white backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-gold hover:bg-navy-dark/80 hover:text-gold-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-navy sm:w-auto sm:min-w-[168px]"
             >
-              About SARIF
+              {secondaryCtaText}
             </Link>
           </div>
         </div>

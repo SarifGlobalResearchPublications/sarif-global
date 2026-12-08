@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://sarif.org.in";
+  const baseUrl =
+    process.env.NEXT_PUBLIC_SITE_URL || "https://sarif-global.netlify.app";
   const lastModified = new Date();
 
   const routes = [
@@ -9,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/about",
     "/services",
     "/activities",
+    "/gallery",
     "/membership",
     "/contact",
   ];

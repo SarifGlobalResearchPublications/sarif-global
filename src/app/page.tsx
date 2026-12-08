@@ -5,18 +5,31 @@ import { LeadershipSection } from "@/components/sections/LeadershipSection";
 import { MembershipSection } from "@/components/sections/MembershipSection";
 import { PurposeSection } from "@/components/sections/PurposeSection";
 import { ServicesSection } from "@/components/sections/ServicesSection";
+import {
+  getPublishedHero,
+  getPublishedServices,
+  getPublishedTeamMembers,
+} from "@/lib/cms";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const [hero, services, teamMembers] = await Promise.all([
+    getPublishedHero(),
+    getPublishedServices(),
+    getPublishedTeamMembers(),
+  ]);
+
   return (
     <main id="main-content" className="bg-ivory text-charcoal">
       {/* SARIF Hero Section */}
-      <HeroSection />
+      <HeroSection hero={hero} />
 
       {/* About SARIF Section */}
       <AboutSection />
 
       {/* Our Services Section */}
-      <ServicesSection />
+      <ServicesSection services={services} />
 
       {/* Academic Activities Section */}
       <ActivitiesSection />
@@ -25,7 +38,7 @@ export default function HomePage() {
       <PurposeSection />
 
       {/* Our Leadership Section */}
-      <LeadershipSection />
+      <LeadershipSection members={teamMembers} />
 
       {/* Become a SARIF Member Section */}
       <MembershipSection />

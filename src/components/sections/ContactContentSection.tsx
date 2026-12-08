@@ -51,6 +51,9 @@ export function ContactContentSection() {
   const [formState, setFormState] =
     useState<ContactFormState>(INITIAL_FORM_STATE);
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [honeypot, setHoneypot] = useState("");
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -97,9 +100,34 @@ export function ContactContentSection() {
     return () => mm.revert();
   }, []);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmitted(true);
+    setSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const response = await fetch("/api/public/enquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...formState,
+          website: honeypot,
+          consent: true,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setSubmitError(
+          data.error || "Unable to send your message. Please try again."
+        );
+        return;
+      }
+      setSubmitted(true);
+    } catch {
+      setSubmitError("Network error while sending message. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -187,7 +215,7 @@ export function ContactContentSection() {
                       Office Address
                     </p>
                     <p className="mt-0.5 font-body text-sm text-charcoal/85">
-                      Budgam, 191111 &ndash; Jammu and Kashmir
+                      Budgam, 191111- Jammu and Kashmir
                     </p>
                   </div>
                 </div>
@@ -216,7 +244,7 @@ export function ContactContentSection() {
               <div className="mt-5 space-y-3.5">
                 {/* LinkedIn Card */}
                 <a
-                  href="https://www.linkedin.com"
+                  href="https://www.linkedin.com/in/global-research-publications-01871a39b?utm_source=share_via&utm_content=profile&utm_medium=member_android"
                   target="_blank"
                   rel="noopener noreferrer"
                   data-contact-left
@@ -248,7 +276,7 @@ export function ContactContentSection() {
 
                 {/* WhatsApp Community Card */}
                 <a
-                  href="https://wa.me/919906951084"
+                  href="https://chat.whatsapp.com/IIrMuQvMHqF5DrQMK17qrM"
                   target="_blank"
                   rel="noopener noreferrer"
                   data-contact-left
@@ -339,6 +367,21 @@ export function ContactContentSection() {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    className="hidden"
+                    aria-hidden="true"
+                  />
+                  {submitError && (
+                    <div className="rounded-[5px] border border-red-200 bg-red-50 px-4 py-2.5 font-body text-xs text-red-700">
+                      {submitError}
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {/* Your Name */}
                     <div className="relative">
@@ -486,9 +529,10 @@ export function ContactContentSection() {
                   {/* Submit Button */}
                   <button
                     type="submit"
-                    className="group inline-flex w-full items-center justify-center gap-2.5 rounded-[5px] bg-gradient-to-r from-gold to-gold-light px-7 py-3.5 font-body text-sm font-semibold tracking-wide text-navy-dark shadow-gold transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
+                    disabled={submitting}
+                    className="group inline-flex w-full items-center justify-center gap-2.5 rounded-[5px] bg-gradient-to-r from-gold to-gold-light px-7 py-3.5 font-body text-sm font-semibold tracking-wide text-navy-dark shadow-gold transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 disabled:opacity-60"
                   >
-                    <span>Send Message</span>
+                    <span>{submitting ? "Sending Message..." : "Send Message"}</span>
                     <ArrowRight
                       className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
                       aria-hidden="true"

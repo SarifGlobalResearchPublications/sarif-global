@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { MembershipCategoriesSection } from "@/components/sections/MembershipCategoriesSection";
 import { MembershipCtaSection } from "@/components/sections/MembershipCtaSection";
 import { MembershipHeroSection } from "@/components/sections/MembershipHeroSection";
+import { MembershipQrSection } from "@/components/sections/MembershipQrSection";
 import { WhyMembershipSection } from "@/components/sections/WhyMembershipSection";
 
 export const metadata: Metadata = {
@@ -21,6 +22,9 @@ export default function MembershipPage() {
 
       {/* Membership Categories */}
       <MembershipCategoriesSection />
+
+      {/* Scan to Become a SARIF Member QR Section */}
+      <MembershipQrSection />
 
       {/* Become a SARIF Member Today CTA */}
       <MembershipCtaSection />

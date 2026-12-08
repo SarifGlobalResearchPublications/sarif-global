@@ -1,11 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
-import { FloatingActions } from "@/components/common/FloatingActions";
-import { JoinModalProvider } from "@/components/common/JoinModalProvider";
-import { PageTransitionLoader } from "@/components/common/PageTransitionLoader";
-import { SmoothScrollProvider } from "@/components/common/SmoothScrollProvider";
-import { Footer } from "@/components/layout/Footer";
-import { Header } from "@/components/layout/Header";
+import { PublicSiteChrome } from "@/components/layout/PublicSiteChrome";
+import { getWebsiteSettings } from "@/lib/cms";
 import "./globals.css";
 
 const playfairDisplay = Playfair_Display({
@@ -71,28 +67,20 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const settings = await getWebsiteSettings();
+
   return (
     <html
       lang="en"
       className={`${playfairDisplay.variable} ${inter.variable}`}
     >
       <body className="flex min-h-screen flex-col bg-ivory font-body text-charcoal antialiased">
-        <SmoothScrollProvider>
-          <JoinModalProvider>
-            <Header />
-            <div className="relative flex-1">
-              {children}
-              <PageTransitionLoader />
-            </div>
-            <Footer />
-            <FloatingActions />
-          </JoinModalProvider>
-        </SmoothScrollProvider>
+        <PublicSiteChrome settings={settings}>{children}</PublicSiteChrome>
       </body>
     </html>
   );

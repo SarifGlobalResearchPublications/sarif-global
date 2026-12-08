@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { ExternalLink, MapPin } from "lucide-react";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
 
-const MAP_ADDRESS = "Budgam, 191111 – Jammu and Kashmir";
+const MAP_ADDRESS = "Budgam, 191111- Jammu and Kashmir";
 const GOOGLE_MAPS_EMBED_URL =
   "https://maps.google.com/maps?q=Budgam%2C%20191111%2C%20Jammu%20and%20Kashmir&t=&z=13&ie=UTF8&iwloc=&output=embed";
 const GOOGLE_MAPS_EXTERNAL_URL =

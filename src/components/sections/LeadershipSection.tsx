@@ -2,14 +2,33 @@
 
 import { useEffect, useRef } from "react";
 import Image from "next/image";
-import { FOUNDING_TEAM } from "@/data/leadership";
+import { FOUNDING_TEAM, type LeaderProfile } from "@/data/leadership";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
+import type { TeamMemberRecord } from "@/types/cms";
+
+interface LeadershipSectionProps {
+  readonly members?: TeamMemberRecord[] | null;
+}
 
 /**
  * Our Leadership section showcasing the SARIF Founding Team
  * with centered editorial header, portrait cards, gold role badges, and GSAP reveal.
  */
-export function LeadershipSection() {
+export function LeadershipSection({ members }: LeadershipSectionProps) {
+  const dbFounding: LeaderProfile[] = (members ?? [])
+    .filter((m) => m.member_type === "founding")
+    .map((m) => ({
+      id: m.id,
+      name: m.name,
+      role: m.designation,
+      bio: m.biography,
+      imageSrc: m.photo_url || "",
+      imageAlt: m.photo_alt || `${m.name}, ${m.designation}`,
+    }));
+
+  const foundingMembers: readonly LeaderProfile[] =
+    dbFounding.length > 0 ? dbFounding : FOUNDING_TEAM;
+
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -89,7 +108,7 @@ export function LeadershipSection() {
 
         {/* Founding Team Cards */}
         <div className="mt-10 grid grid-cols-1 gap-6 sm:mt-12 md:grid-cols-2 lg:gap-8">
-          {FOUNDING_TEAM.map((member) => (
+          {foundingMembers.map((member) => (
             <article
               key={member.id}
               data-leadership-card
@@ -97,13 +116,27 @@ export function LeadershipSection() {
             >
               {/* Portrait Frame */}
               <div className="relative h-44 w-44 shrink-0 overflow-hidden rounded-xl border border-soft-grey/80 bg-[#ECEAE6] sm:h-44 sm:w-36 md:h-44 md:w-36 lg:h-48 lg:w-44">
-                <Image
-                  src={member.imageSrc}
-                  alt={member.imageAlt}
-                  fill
-                  sizes="(min-width: 1024px) 176px, (min-width: 640px) 144px, 176px"
-                  className="object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                />
+                {member.imageSrc ? (
+                  <Image
+                    src={member.imageSrc}
+                    alt={member.imageAlt}
+                    fill
+                    sizes="(min-width: 1024px) 176px, (min-width: 640px) 144px, 176px"
+                    className="object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-navy to-navy-dark text-ivory">
+                    <span className="font-heading text-2xl font-semibold tracking-wide text-gold-light">
+                      {member.name
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((part) => part[0])
+                        .join("")
+                        .toUpperCase()}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Member Details */}

@@ -8,6 +8,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "About", href: "/about" },
   { label: "Services", href: "/services" },
   { label: "Activities", href: "/activities" },
+  { label: "Gallery", href: "/gallery" },
   { label: "Membership", href: "/membership" },
   { label: "Contact", href: "/contact" },
 ] as const;
