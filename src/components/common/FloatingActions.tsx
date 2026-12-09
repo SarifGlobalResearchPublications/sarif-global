@@ -93,7 +93,7 @@ export function FloatingActions() {
 
       {/* Floating WhatsApp Button (User-Provided SVG) */}
       <a
-        href="https://wa.me/919906951084"
+        href="https://wa.me/919906851084"
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat with SARIF on WhatsApp"

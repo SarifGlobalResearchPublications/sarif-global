@@ -1,9 +1,12 @@
 import { AboutSection } from "@/components/sections/AboutSection";
 import { ActivitiesSection } from "@/components/sections/ActivitiesSection";
+import { CertificatesSection } from "@/components/sections/CertificatesSection";
 import { HeroSection } from "@/components/sections/HeroSection";
 import { LeadershipSection } from "@/components/sections/LeadershipSection";
 import { MembershipSection } from "@/components/sections/MembershipSection";
 import { PurposeSection } from "@/components/sections/PurposeSection";
+import { ReviewsSection } from "@/components/sections/ReviewsSection";
+import { SatisfiedSection } from "@/components/sections/SatisfiedSection";
 import { ServicesSection } from "@/components/sections/ServicesSection";
 import {
   getPublishedHero,
@@ -36,6 +39,15 @@ export default async function HomePage() {
 
       {/* Our Purpose Section */}
       <PurposeSection />
+
+      {/* Satisfied Scholars & Institutional Impact Section */}
+      <SatisfiedSection />
+
+      {/* Scholar Reviews & LinkedIn Community Feed Section */}
+      <ReviewsSection />
+
+      {/* Certificates & Academic Accreditations Carousel Section */}
+      <CertificatesSection />
 
       {/* Our Leadership Section */}
       <LeadershipSection members={teamMembers} />

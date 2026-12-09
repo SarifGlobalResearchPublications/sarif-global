@@ -185,7 +185,7 @@ export function ContactContentSection() {
 
                 {/* Phone Card */}
                 <a
-                  href="tel:+919906951084"
+                  href="tel:+919906851084"
                   data-contact-left
                   className="group flex items-center gap-4 rounded-[5px] border border-soft-grey bg-white p-4 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-gold/60 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 >
@@ -197,7 +197,7 @@ export function ContactContentSection() {
                       Phone Number
                     </p>
                     <p className="mt-0.5 font-body text-sm text-charcoal/85">
-                      +91 9906951084
+                      +91 9906851084
                     </p>
                   </div>
                 </a>
@@ -298,6 +298,44 @@ export function ContactContentSection() {
                     </p>
                     <p className="mt-0.5 font-body text-xs leading-relaxed text-charcoal/80 sm:text-[13px]">
                       Join our community for announcements and programme updates
+                    </p>
+                  </div>
+                  <ExternalLink
+                    className="h-4 w-4 shrink-0 text-gold transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
+
+                {/* Instagram Card */}
+                <a
+                  href="https://www.instagram.com/globalresearchpublications809?evlk=MTU0bWd2Mnp1OTYwdQ=="
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-contact-left
+                  className="group flex items-center gap-4 rounded-[5px] border border-soft-grey bg-white p-4 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-gold/60 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white shadow-sm">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-5 w-5"
+                      aria-hidden="true"
+                    >
+                      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                    </svg>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-heading text-sm font-bold text-navy sm:text-[15px]">
+                      Instagram
+                    </p>
+                    <p className="mt-0.5 font-body text-xs leading-relaxed text-charcoal/80 sm:text-[13px]">
+                      Explore highlights, events, and scholarly reels
                     </p>
                   </div>
                   <ExternalLink

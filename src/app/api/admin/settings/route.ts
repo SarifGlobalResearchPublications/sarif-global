@@ -60,7 +60,7 @@ export async function PUT(request: NextRequest) {
           sanitizeText(body.logo_imagekit_file_id, 120) || null,
         favicon_url: sanitizeUrl(body.favicon_url) || "/favicon.ico",
         contact_email: sanitizeEmail(body.contact_email) || "globalresearchpublications809@gmail.com",
-        contact_phone: sanitizeText(body.contact_phone, 40) || "+91 9906951084",
+        contact_phone: sanitizeText(body.contact_phone, 40) || "+91 9906851084",
         office_address:
           sanitizeText(body.office_address, 240) ||
           "Budgam, 191111- Jammu and Kashmir",
