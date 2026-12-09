@@ -243,3 +243,66 @@ export interface GalleryImageRecord {
   created_at: string;
   updated_at: string;
 }
+
+export type ReviewStatus = "pending" | "approved" | "rejected";
+
+export interface ScholarReviewRecord {
+  id: string;
+  name: string;
+  role: string;
+  discipline: string;
+  rating: number;
+  quote: string;
+  outcome: string | null;
+  status: ReviewStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CertificateRecord {
+  id: string;
+  title: string;
+  description: string | null;
+  issued_label: string | null;
+  image_url: string;
+  image_alt: string | null;
+  imagekit_file_id: string | null;
+  is_active: boolean;
+  display_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ImpactMetricRecord {
+  id: string;
+  value: number;
+  suffix: string;
+  label: string;
+  detail: string;
+  display_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ImpactSectionSettings {
+  id: string;
+  site_key: string;
+  eyebrow: string;
+  heading_plain: string;
+  heading_highlight: string;
+  show_rating: boolean;
+  rating_text: string;
+  updated_at: string;
+}
+
+export interface LinkedInPostRecord {
+  id: string;
+  title: string;
+  category: string;
+  embed_url: string;
+  display_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}

@@ -225,6 +225,28 @@
   animation: sarif-loader-bar 1.12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* Certificates carousel: a hand-scrollable row that also auto-advances via JS. */
+.sarif-marquee {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  cursor: grab;
+}
+
+.sarif-marquee::-webkit-scrollbar {
+  display: none;
+}
+
+.sarif-marquee-track {
+  width: max-content;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sarif-marquee-clone {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sarif-loader-enter,
   .sarif-loader-conic,
@@ -233,3 +255,5 @@
     animation: none;
   }
 }
+
+/* sarif: stylesheet recompile marker */

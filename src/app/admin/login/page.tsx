@@ -123,19 +123,13 @@ function AdminLoginForm() {
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between">
+              <div className="mb-1.5">
                 <label
                   htmlFor="admin-password"
                   className="block font-body text-xs font-semibold uppercase tracking-wider text-navy/80"
                 >
                   Password
                 </label>
-                <Link
-                  href="/admin/reset-password"
-                  className="font-body text-xs font-medium text-gold hover:text-navy"
-                >
-                  Forgot password?
-                </Link>
               </div>
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-navy/45" />

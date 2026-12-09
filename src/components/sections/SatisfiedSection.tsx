@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Award, BookOpenCheck, ShieldCheck, Sparkles, Star, Users } from "lucide-react";
 import { SATISFIED_METRICS } from "@/data/reviews";
+import type { ImpactSectionData } from "@/lib/cms";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
 
 const METRIC_ICONS = [Users, BookOpenCheck, Award, Sparkles] as const;
@@ -11,12 +12,44 @@ const METRIC_ICONS = [Users, BookOpenCheck, Award, Sparkles] as const;
  * Satisfied Scholars & Institutional Impact section featuring GSAP ScrollTrigger
  * counter animations, trust badges, and responsive dark-navy editorial cards.
  */
-export function SatisfiedSection() {
+export function SatisfiedSection({
+  data,
+}: {
+  /** Content from the database; null = database unavailable (use built-ins). */
+  data: ImpactSectionData | null;
+}) {
   const sectionRef = useRef<HTMLElement>(null);
+
+  const settings = data?.settings ?? null;
+  const eyebrow = settings?.eyebrow ?? "SCHOLAR TRUST & IMPACT";
+  const headingPlain = settings ? settings.heading_plain : "Satisfied Scholars &";
+  const headingHighlight = settings
+    ? settings.heading_highlight
+    : "Proven Outcomes";
+  const showRating = settings ? settings.show_rating : true;
+  const ratingText = settings?.rating_text ?? "4.9 / 5.0 Scholar Rating";
+  const metrics = data
+    ? data.metrics.map((m) => ({
+        id: m.id,
+        value: m.value,
+        suffix: m.suffix,
+        label: m.label,
+        detail: m.detail,
+      }))
+    : SATISFIED_METRICS;
+  const hasMetrics = metrics.length > 0;
+  const gridCols =
+    metrics.length >= 4
+      ? "lg:grid-cols-4"
+      : metrics.length === 3
+        ? "lg:grid-cols-3"
+        : metrics.length === 2
+          ? "lg:grid-cols-2"
+          : "lg:grid-cols-1";
 
   useEffect(() => {
     const section = sectionRef.current;
-    if (!section) return;
+    if (!section || !hasMetrics) return;
 
     ensureGsapRegistered();
     const mm = gsap.matchMedia();
@@ -76,7 +109,10 @@ export function SatisfiedSection() {
     });
 
     return () => mm.revert();
-  }, []);
+  }, [hasMetrics]);
+
+  // Every card hidden/deleted by an admin: hide the whole section.
+  if (!hasMetrics) return null;
 
   return (
     <section
@@ -108,7 +144,7 @@ export function SatisfiedSection() {
               className="inline-flex items-center justify-center gap-3 lg:justify-start"
             >
               <span className="font-body text-xs font-semibold uppercase tracking-[0.22em] text-gold-light sm:text-[13px]">
-                SCHOLAR TRUST &amp; IMPACT
+                {eyebrow}
               </span>
               <span
                 aria-hidden="true"
@@ -121,12 +157,14 @@ export function SatisfiedSection() {
               data-satisfied-header
               className="mt-2.5 font-heading text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.015em] text-white sm:mt-3 sm:text-[2.4rem] lg:text-[2.75rem]"
             >
-              Satisfied Scholars &amp;{" "}
-              <span className="text-gold-light">Proven Outcomes</span>
+              {headingPlain}
+              {headingPlain && headingHighlight ? " " : ""}
+              <span className="text-gold-light">{headingHighlight}</span>
             </h2>
           </div>
 
           {/* Verified Rating Pill */}
+          {showRating && (
           <div
             data-satisfied-header
             className="inline-flex items-center gap-3 rounded-full border border-gold/35 bg-white/5 px-4 py-2.5 backdrop-blur-md"
@@ -138,15 +176,16 @@ export function SatisfiedSection() {
             </div>
             <div className="h-4 w-px bg-white/20" aria-hidden="true" />
             <span className="font-body text-xs font-semibold tracking-wide text-ivory sm:text-[13px]">
-              4.9 / 5.0 Scholar Rating
+              {ratingText}
             </span>
             <ShieldCheck className="h-4 w-4 text-gold" aria-hidden="true" />
           </div>
+          )}
         </div>
 
         {/* 4 Metric Cards */}
-        <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-12 lg:grid-cols-4 lg:gap-6">
-          {SATISFIED_METRICS.map((metric, index) => {
+        <div className={`mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-12 ${gridCols} lg:gap-6`}>
+          {metrics.map((metric, index) => {
             const Icon = METRIC_ICONS[index % METRIC_ICONS.length];
             return (
               <article

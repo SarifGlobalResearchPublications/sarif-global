@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Sample copyright registration certificate">
+  <rect width="800" height="600" fill="#FBF7EC"/>
+  <rect x="22" y="22" width="756" height="556" fill="none" stroke="#9B7B2F" stroke-width="6"/>
+  <rect x="38" y="38" width="724" height="524" fill="none" stroke="#14304D" stroke-width="1.5"/>
+  <circle cx="400" cy="108" r="34" fill="#14304D" stroke="#9B7B2F" stroke-width="3"/>
+  <path d="M400 88 l6 14 15 1.5 -11.5 10 3.5 15 -13 -8 -13 8 3.5 -15 -11.5 -10 15 -1.5z" fill="#9B7B2F"/>
+  <text x="400" y="190" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="700" fill="#14304D">Copyright Registration</text>
+  <text x="400" y="232" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="700" fill="#14304D">Certificate</text>
+  <line x1="260" y1="256" x2="540" y2="256" stroke="#9B7B2F" stroke-width="2"/>
+  <text x="400" y="300" text-anchor="middle" font-family="Georgia, serif" font-size="16" fill="#555">This is to certify that</text>
+  <text x="400" y="344" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-style="italic" fill="#14304D">Recipient Name</text>
+  <rect x="180" y="362" width="440" height="2" fill="#9B7B2F"/>
+  <rect x="150" y="394" width="500" height="10" rx="5" fill="#E4DCC6"/>
+  <rect x="190" y="416" width="420" height="10" rx="5" fill="#E4DCC6"/>
+  <rect x="230" y="438" width="340" height="10" rx="5" fill="#E4DCC6"/>
+  <line x1="110" y1="520" x2="260" y2="520" stroke="#14304D" stroke-width="1.5"/>
+  <text x="185" y="540" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#555">Authorised Signatory</text>
+  <line x1="540" y1="520" x2="690" y2="520" stroke="#14304D" stroke-width="1.5"/>
+  <text x="615" y="540" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#555">Date</text>
+  <text x="400" y="330" text-anchor="middle" font-family="Arial, sans-serif" font-size="92" font-weight="800" fill="#B0392B" opacity="0.10" transform="rotate(-18 400 330)">SAMPLE</text>
+</svg>

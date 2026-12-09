@@ -4,11 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
+  PenLine,
   Quote,
   Star,
 } from "lucide-react";
-import { LINKEDIN_POSTS, SCHOLAR_REVIEWS } from "@/data/reviews";
+import {
+  SCHOLAR_REVIEWS,
+  type ScholarReview,
+} from "@/data/reviews";
+import type { ScholarReviewRecord } from "@/types/cms";
+import { LinkedInFeed, type LinkedInFeedPost } from "@/components/sections/LinkedInFeed";
+import { ReviewFormModal } from "@/components/sections/ReviewFormModal";
 import { cn } from "@/lib/cn";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
 
@@ -18,39 +24,53 @@ import { ensureGsapRegistered, gsap } from "@/lib/gsap";
  * - Bottom: Responsive LinkedIn Community Posts (1 on mobile, 2 on tablet, 4 on desktop)
  *   with 2-line clamped summaries + Read more / Read less toggle.
  */
-export function ReviewsSection() {
+export function ReviewsSection({
+  reviews: dbReviews,
+  linkedinPosts,
+  linkedinProfileUrl,
+}: {
+  /** Approved reviews from the database; null = database unavailable. */
+  reviews: readonly ScholarReviewRecord[] | null;
+  /** LinkedIn posts to show (already resolved; empty hides the feed). */
+  linkedinPosts: readonly LinkedInFeedPost[];
+  linkedinProfileUrl?: string | null;
+}) {
+  // The database is the source of truth. The built-in list is used only when
+  // the database cannot be reached at all.
+  const reviews: readonly ScholarReview[] = dbReviews
+    ? dbReviews.map((r) => ({
+        id: r.id,
+        name: r.name,
+        role: r.role,
+        discipline: r.discipline,
+        rating: r.rating,
+        quote: r.quote,
+        outcome: r.outcome ?? undefined,
+      }))
+    : SCHOLAR_REVIEWS;
+  const [reviewFormOpen, setReviewFormOpen] = useState(false);
+
   const sectionRef = useRef<HTMLElement>(null);
   const reviewTrackRef = useRef<HTMLDivElement>(null);
-  const feedGridRef = useRef<HTMLDivElement>(null);
 
   // Scholar Reviews Carousel State
   const [reviewsPerView, setReviewsPerView] = useState(2);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [reviewsPaused, setReviewsPaused] = useState(false);
 
-  // LinkedIn Posts Carousel State (1 mobile, 2 tablet, 3 desktop)
-  const [postsPerPage, setPostsPerPage] = useState(3);
-  const [pageIndex, setPageIndex] = useState(0);
-
-  const maxReviewIndex = Math.max(0, SCHOLAR_REVIEWS.length - reviewsPerView);
+  const maxReviewIndex = Math.max(0, reviews.length - reviewsPerView);
   const safeReviewIndex = Math.min(reviewIndex, maxReviewIndex);
   const totalReviewDots = maxReviewIndex + 1;
-
-  const totalPages = Math.ceil(LINKEDIN_POSTS.length / postsPerPage);
-  const safePageIndex = Math.min(pageIndex, Math.max(0, totalPages - 1));
 
   useEffect(() => {
     const updateResponsiveCounts = () => {
       const w = window.innerWidth;
       if (w < 768) {
         setReviewsPerView(1);
-        setPostsPerPage(1);
       } else if (w < 1024) {
         setReviewsPerView(2);
-        setPostsPerPage(2);
       } else {
         setReviewsPerView(2);
-        setPostsPerPage(3);
       }
     };
 
@@ -148,32 +168,6 @@ export function ReviewsSection() {
     return () => window.clearInterval(timer);
   }, [reviewsPaused, maxReviewIndex]);
 
-  // GSAP Transition for LinkedIn Feed Page Change
-  useEffect(() => {
-    const grid = feedGridRef.current;
-    if (!grid) return;
-
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (prefersReducedMotion) return;
-
-    const cards = grid.querySelectorAll("[data-linkedin-card]");
-    gsap.fromTo(
-      cards,
-      { y: 18, opacity: 0 },
-      {
-        y: 0,
-        opacity: 1,
-        duration: 0.5,
-        stagger: 0.07,
-        ease: "power3.out",
-        force3D: true,
-        clearProps: "transform,opacity",
-      }
-    );
-  }, [safePageIndex, postsPerPage]);
-
   const handlePrevReview = useCallback(() => {
     setReviewIndex((prev) => (prev <= 0 ? maxReviewIndex : prev - 1));
   }, [maxReviewIndex]);
@@ -182,16 +176,33 @@ export function ReviewsSection() {
     setReviewIndex((prev) => (prev >= maxReviewIndex ? 0 : prev + 1));
   }, [maxReviewIndex]);
 
-  const handlePrevPage = useCallback(() => {
-    setPageIndex((prev) => (prev <= 0 ? totalPages - 1 : prev - 1));
-  }, [totalPages]);
+  // Swipe / drag support for the reviews carousel (touch, pen and mouse).
+  // The viewport uses `touch-action: pan-y`, so vertical page scrolling keeps
+  // working and only clearly horizontal gestures change the slide.
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const SWIPE_THRESHOLD_PX = 45;
 
-  const handleNextPage = useCallback(() => {
-    setPageIndex((prev) => (prev >= totalPages - 1 ? 0 : prev + 1));
-  }, [totalPages]);
+  const handleSwipeStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    swipeStartRef.current = { x: e.clientX, y: e.clientY };
+  };
 
-  const startIdx = safePageIndex * postsPerPage;
-  const visiblePosts = LINKEDIN_POSTS.slice(startIdx, startIdx + postsPerPage);
+  const handleSwipeEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start) return;
+
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_THRESHOLD_PX || Math.abs(dx) < Math.abs(dy) * 1.2) {
+      return;
+    }
+    if (dx < 0) handleNextReview();
+    else handlePrevReview();
+  };
+
+  const handleSwipeCancel = () => {
+    swipeStartRef.current = null;
+  };
 
   return (
     <section
@@ -234,39 +245,69 @@ export function ReviewsSection() {
             </p>
           </div>
 
-          <div data-reviews-header className="flex items-center gap-3">
-            <span className="font-body text-xs font-semibold tracking-widest text-navy/70">
-              {String(safeReviewIndex + 1).padStart(2, "0")} /{" "}
-              {String(totalReviewDots).padStart(2, "0")}
-            </span>
+          <div data-reviews-header className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={handlePrevReview}
-              aria-label="Previous scholar review"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-navy/20 bg-white text-navy shadow-sm transition-all duration-200 hover:border-gold hover:bg-gold hover:text-navy-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              onClick={() => setReviewFormOpen(true)}
+              className="inline-flex items-center gap-2 rounded-button bg-gold px-4 py-2.5 font-body text-xs font-semibold text-navy-dark shadow-gold transition-colors hover:bg-gold-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy"
             >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              <PenLine className="h-4 w-4" aria-hidden="true" />
+              Write a Review
             </button>
-            <button
-              type="button"
-              onClick={handleNextReview}
-              aria-label="Next scholar review"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-navy/20 bg-white text-navy shadow-sm transition-all duration-200 hover:border-gold hover:bg-gold hover:text-navy-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-            >
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
-            </button>
+            {reviews.length > 0 && (
+              <>
+                    <span className="font-body text-xs font-semibold tracking-widest text-navy/70">
+                      {String(safeReviewIndex + 1).padStart(2, "0")} /{" "}
+                      {String(totalReviewDots).padStart(2, "0")}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handlePrevReview}
+                      aria-label="Previous scholar review"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-navy/20 bg-white text-navy shadow-sm transition-all duration-200 hover:border-gold hover:bg-gold hover:text-navy-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                    >
+                      <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNextReview}
+                      aria-label="Next scholar review"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-navy/20 bg-white text-navy shadow-sm transition-all duration-200 hover:border-gold hover:bg-gold hover:text-navy-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                    >
+                      <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                    </button>
+              </>
+            )}
           </div>
         </div>
 
         {/* Part A: Scholar Testimonial Carousel */}
+        {reviews.length === 0 ? (
+          <div
+            data-review-carousel
+            className="mt-9 rounded-card border border-dashed border-gold/50 bg-white px-6 py-10 text-center shadow-card sm:mt-11"
+          >
+            <Quote className="mx-auto h-7 w-7 text-gold/50" aria-hidden="true" />
+            <p className="mt-3 font-heading text-lg font-semibold text-navy">
+              No reviews yet
+            </p>
+            <p className="mt-1 font-body text-sm text-charcoal/75">
+              Be the first to share your experience with SARIF.
+            </p>
+          </div>
+        ) : (
         <div
           data-review-carousel
           onMouseEnter={() => setReviewsPaused(true)}
           onMouseLeave={() => setReviewsPaused(false)}
-          className="relative mt-9 overflow-hidden sm:mt-11"
+          onPointerDown={handleSwipeStart}
+          onPointerUp={handleSwipeEnd}
+          onPointerCancel={handleSwipeCancel}
+          style={{ touchAction: "pan-y" }}
+          className="relative mt-9 select-none overflow-hidden sm:mt-11"
         >
           <div ref={reviewTrackRef} className="flex will-change-transform">
-            {SCHOLAR_REVIEWS.map((review) => (
+            {reviews.map((review) => (
               <div
                 key={review.id}
                 style={{ width: `${100 / reviewsPerView}%` }}
@@ -308,9 +349,11 @@ export function ReviewsSection() {
                       </p>
                     </div>
 
-                    <span className="rounded-full border border-gold/35 bg-ivory px-3 py-1 font-body text-[11px] font-semibold text-navy">
-                      {review.outcome}
-                    </span>
+                    {review.outcome && (
+                      <span className="rounded-full border border-gold/35 bg-ivory px-3 py-1 font-body text-[11px] font-semibold text-navy">
+                        {review.outcome}
+                      </span>
+                    )}
                   </div>
                 </article>
               </div>
@@ -339,145 +382,18 @@ export function ReviewsSection() {
             })}
           </div>
         </div>
+        )}
 
-        {/* Part B: LinkedIn Embedded Feed Carousel (1 mobile, 2 tablet, 3 desktop) */}
-        <div
-          data-linkedin-shell
-          className="mt-10 rounded-card border border-soft-grey bg-white p-3.5 shadow-card sm:mt-14 sm:p-6 lg:p-8"
-        >
-          {/* LinkedIn Bar Header */}
-          <div className="flex flex-col justify-between gap-3.5 border-b border-soft-grey pb-4 sm:flex-row sm:items-center sm:gap-4 sm:pb-5">
-            <div className="flex items-start gap-3 sm:items-center sm:gap-3.5">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0A66C2] text-white shadow-sm sm:h-11 sm:w-11">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <path d="M6.94 8.5H3.56V19.5H6.94V8.5ZM5.25 3.5C4.14 3.5 3.25 4.39 3.25 5.5C3.25 6.6 4.14 7.5 5.25 7.5C6.35 7.5 7.25 6.6 7.25 5.5C7.25 4.39 6.35 3.5 5.25 3.5ZM20.44 13.02C20.44 9.88 18.76 8.22 16.16 8.22C14.37 8.22 13.48 9.2 13.02 9.93V8.5H9.65C9.7 9.48 9.65 19.5 9.65 19.5H13.02V13.36C13.02 13.02 13.05 12.69 13.15 12.45C13.42 11.78 14.03 11.09 15.07 11.09C16.41 11.09 17.06 12.11 17.06 13.6V19.5H20.44V13.02Z" />
-                </svg>
-              </span>
-              <div className="min-w-0 flex-1">
-                <h3 className="font-heading text-base font-bold leading-snug text-navy sm:text-xl">
-                  LinkedIn Highlights &amp; Community Posts
-                </h3>
-                <p className="mt-0.5 font-body text-xs leading-snug text-charcoal/75 sm:text-[13px]">
-                  Browse all {LINKEDIN_POSTS.length} featured research updates &amp; scholar recognitions
-                </p>
-              </div>
-            </div>
-
-            <div className="flex w-full items-center justify-between gap-3 border-t border-soft-grey/60 pt-3 sm:w-auto sm:justify-end sm:border-t-0 sm:pt-0">
-              <span className="font-body text-xs font-semibold tracking-wider text-navy/75">
-                Post {safePageIndex + 1} of {totalPages}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handlePrevPage}
-                  aria-label="Previous LinkedIn posts"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-navy/20 bg-ivory text-navy transition-colors hover:border-gold hover:bg-gold hover:text-navy-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextPage}
-                  aria-label="Next LinkedIn posts"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-navy/20 bg-ivory text-navy transition-colors hover:border-gold hover:bg-gold hover:text-navy-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                >
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Embedded LinkedIn Cards Grid: 1 on mobile, 2 on tablet, 3 on desktop */}
-          <div
-            ref={feedGridRef}
-            className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-5 md:grid-cols-2 lg:grid-cols-3"
-          >
-            {visiblePosts.map((post, idx) => (
-              <article
-                key={post.id}
-                data-linkedin-card
-                className="flex flex-col overflow-hidden rounded-xl border border-soft-grey bg-ivory/40 shadow-sm transition-shadow duration-200 hover:shadow-card"
-              >
-                {/* Card Top Strip */}
-                <div className="flex items-center justify-between gap-2 border-b border-soft-grey bg-white px-3.5 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-navy font-body text-[11px] font-bold text-gold-light">
-                      {startIdx + idx + 1}
-                    </span>
-                    <span className="truncate font-heading text-xs font-semibold text-navy sm:text-sm">
-                      {post.title}
-                    </span>
-                  </div>
-                  <span className="shrink-0 rounded-full border border-gold/35 bg-ivory px-2 py-0.5 font-body text-[10px] font-semibold uppercase tracking-wider text-navy">
-                    {post.category}
-                  </span>
-                </div>
-
-                {/* Responsive Single-Scroll LinkedIn Iframe Container */}
-                <div className="relative h-[390px] w-full overflow-x-hidden overflow-y-auto bg-white sm:h-[450px]">
-                  <iframe
-                    src={post.src}
-                    height={post.height}
-                    width="100%"
-                    scrolling="no"
-                    frameBorder="0"
-                    allowFullScreen
-                    loading="lazy"
-                    title={post.title}
-                    className="block w-full border-0"
-                  />
-                </div>
-
-                {/* Card Bottom Link */}
-                <div className="mt-auto flex items-center justify-between border-t border-soft-grey bg-white px-3.5 py-2.5">
-                  <span className="font-body text-[11px] text-charcoal/70">
-                    SARIF LinkedIn
-                  </span>
-                  <a
-                    href="https://www.linkedin.com/in/global-research-publications-01871a39b?utm_source=share_via&utm_content=profile&utm_medium=member_android"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-body text-xs font-semibold text-[#0A66C2] hover:underline"
-                  >
-                    <span>View</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
-
-          {/* Page Number Pills */}
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-1.5 sm:mt-6 sm:gap-2">
-            {Array.from({ length: totalPages }).map((_, idx) => {
-              const active = idx === safePageIndex;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setPageIndex(idx)}
-                  aria-label={`Show LinkedIn posts page ${idx + 1}`}
-                  aria-current={active ? "true" : undefined}
-                  className={cn(
-                    "inline-flex h-7 min-w-[1.75rem] items-center justify-center rounded-full px-2 font-body text-[11px] font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:h-8 sm:min-w-[2rem] sm:px-2.5 sm:text-xs",
-                    active
-                      ? "bg-navy text-gold-light shadow-sm"
-                      : "border border-soft-grey bg-ivory text-navy hover:border-gold"
-                  )}
-                >
-                  {idx + 1}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {/* Part B: LinkedIn posts feed (admin-managed) */}
+        {linkedinPosts.length > 0 && (
+          <LinkedInFeed posts={linkedinPosts} profileUrl={linkedinProfileUrl} />
+        )}
       </div>
+
+      <ReviewFormModal
+        open={reviewFormOpen}
+        onClose={() => setReviewFormOpen(false)}
+      />
     </section>
   );
 }

@@ -1154,3 +1154,327 @@ CREATE POLICY "Content admins manage gallery images"
   USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']))
   WITH CHECK (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
 
+
+-- ============================================================================
+-- 16. Scholar Reviews (public submissions + admin moderation)
+-- Run this once in the Supabase SQL editor on an existing database.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.scholar_reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 2 AND 120),
+  role TEXT NOT NULL CHECK (char_length(role) BETWEEN 2 AND 120),
+  discipline TEXT NOT NULL CHECK (char_length(discipline) BETWEEN 2 AND 120),
+  rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  quote TEXT NOT NULL CHECK (char_length(quote) BETWEEN 20 AND 1200),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Optional highlight chip shown on the review card (e.g. "Scopus-Indexed Publication").
+ALTER TABLE public.scholar_reviews
+  ADD COLUMN IF NOT EXISTS outcome TEXT CHECK (outcome IS NULL OR char_length(outcome) <= 160);
+
+CREATE INDEX IF NOT EXISTS idx_scholar_reviews_status ON public.scholar_reviews(status);
+CREATE INDEX IF NOT EXISTS idx_scholar_reviews_created_at ON public.scholar_reviews(created_at DESC);
+
+DROP TRIGGER IF EXISTS trg_scholar_reviews_updated_at ON public.scholar_reviews;
+CREATE TRIGGER trg_scholar_reviews_updated_at
+  BEFORE UPDATE ON public.scholar_reviews
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+ALTER TABLE public.scholar_reviews ENABLE ROW LEVEL SECURITY;
+
+-- Table privileges (this project grants explicitly; RLS policies above still
+-- decide which rows each role may touch).
+GRANT ALL ON public.scholar_reviews TO service_role;
+GRANT SELECT ON public.scholar_reviews TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.scholar_reviews TO authenticated;
+
+-- Visitors can only READ approved reviews. There is deliberately NO public
+-- INSERT policy: submissions go through /api/public/reviews, which validates
+-- input, rate-limits, and inserts with the server-side service role.
+DROP POLICY IF EXISTS "Public can read approved scholar reviews" ON public.scholar_reviews;
+CREATE POLICY "Public can read approved scholar reviews"
+  ON public.scholar_reviews FOR SELECT
+  TO anon, authenticated
+  USING (status = 'approved');
+
+DROP POLICY IF EXISTS "Content admins can read all scholar reviews" ON public.scholar_reviews;
+CREATE POLICY "Content admins can read all scholar reviews"
+  ON public.scholar_reviews FOR SELECT
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+DROP POLICY IF EXISTS "Content admins can manage scholar reviews" ON public.scholar_reviews;
+CREATE POLICY "Content admins can manage scholar reviews"
+  ON public.scholar_reviews FOR ALL
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']))
+  WITH CHECK (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+-- ============================================================================
+-- Seed: the original on-site scholar reviews, approved and ready to display.
+-- Idempotent: fixed IDs + ON CONFLICT DO NOTHING, safe to re-run.
+-- ============================================================================
+INSERT INTO public.scholar_reviews (id, name, role, discipline, rating, quote, outcome, status, created_at)
+VALUES
+  ('00000000-0000-4000-8000-000000000001', 'Dr. Farooq Ahmad', 'Assistant Professor', 'Life Sciences & Biotechnology', 5, 'SARIF transformed how our research group approached manuscript structuring and journal selection. Their editorial precision and ethical guidance helped us move from draft to peer-reviewed publication with confidence.', 'Scopus-Indexed Publication', 'approved', NOW() - INTERVAL '1 minutes'),
+  ('00000000-0000-4000-8000-000000000002', 'Amina Bashir', 'PhD Research Scholar', 'Pharmaceutical Sciences', 5, 'The data analytics and statistical interpretation mentorship at SARIF clarified complex methodology hurdles in my doctoral thesis. Every session was structured, patient, and deeply academic.', 'Doctoral Thesis & Data Modelling', 'approved', NOW() - INTERVAL '2 minutes'),
+  ('00000000-0000-4000-8000-000000000003', 'Er. Bilal Rasool', 'Innovation Lead & Researcher', 'Applied Engineering & IPR', 5, 'From prior-art understanding to structuring our patent disclosure, SARIF''s Intellectual Property awareness programme bridged the gap between laboratory innovation and formal protection.', 'IPR & Patent Filing Readiness', 'approved', NOW() - INTERVAL '3 minutes'),
+  ('00000000-0000-4000-8000-000000000004', 'Dr. Mehak Sharma', 'Postdoctoral Fellow', 'Social Sciences & Public Policy', 5, 'What sets SARIF apart is its multidisciplinary community. Their workshops and collaborative forums connected me with co-researchers and elevated the rigour of our systematic review.', 'Multidisciplinary Research Grant', 'approved', NOW() - INTERVAL '4 minutes'),
+  ('00000000-0000-4000-8000-000000000005', 'Prof. Tariq Mahmood', 'Senior Academic Advisor', 'Environmental & Earth Sciences', 5, 'SARIF brings rare institutional discipline to independent and university-affiliated scholars alike. Their peer-review preparation and technical editing consistently meet international journal benchmarks.', 'High-Impact Journal Acceptance', 'approved', NOW() - INTERVAL '5 minutes'),
+  ('00000000-0000-4000-8000-000000000006', 'Sanaullah Dar', 'M.Tech & Innovation Scholar', 'Computer Science & Data Analytics', 5, 'From statistical validation to visual storytelling of our experimental results, SARIF''s research software clinics gave our team clarity, speed, and publication-ready confidence.', 'IEEE Conference & Patent Filing', 'approved', NOW() - INTERVAL '6 minutes')
+ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================================
+-- 17. Certificates (admin-managed, shown in the homepage carousel)
+-- Run this once in the Supabase SQL editor on an existing database.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.certificates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL CHECK (char_length(title) BETWEEN 2 AND 160),
+  description TEXT CHECK (description IS NULL OR char_length(description) <= 600),
+  issued_label TEXT CHECK (issued_label IS NULL OR char_length(issued_label) <= 60),
+  image_url TEXT NOT NULL,
+  image_alt TEXT,
+  imagekit_file_id TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  display_order INTEGER NOT NULL DEFAULT 1,
+  created_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  updated_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_certificates_active_order ON public.certificates(is_active, display_order);
+
+DROP TRIGGER IF EXISTS trg_certificates_updated_at ON public.certificates;
+CREATE TRIGGER trg_certificates_updated_at
+  BEFORE UPDATE ON public.certificates
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+ALTER TABLE public.certificates ENABLE ROW LEVEL SECURITY;
+
+GRANT ALL ON public.certificates TO service_role;
+GRANT SELECT ON public.certificates TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.certificates TO authenticated;
+
+DROP POLICY IF EXISTS "Public can read active certificates" ON public.certificates;
+CREATE POLICY "Public can read active certificates"
+  ON public.certificates FOR SELECT
+  TO anon, authenticated
+  USING (is_active = TRUE);
+
+DROP POLICY IF EXISTS "Content admins can read all certificates" ON public.certificates;
+CREATE POLICY "Content admins can read all certificates"
+  ON public.certificates FOR SELECT
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+DROP POLICY IF EXISTS "Content admins can manage certificates" ON public.certificates;
+CREATE POLICY "Content admins can manage certificates"
+  ON public.certificates FOR ALL
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']))
+  WITH CHECK (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+-- ============================================================================
+-- 18. Impact Section ("Satisfied Scholars & Proven Outcomes"), admin-managed
+-- Run this once in the Supabase SQL editor on an existing database.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.impact_section_settings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  site_key TEXT NOT NULL UNIQUE DEFAULT 'default',
+  eyebrow TEXT NOT NULL DEFAULT 'SCHOLAR TRUST & IMPACT' CHECK (char_length(eyebrow) <= 80),
+  heading_plain TEXT NOT NULL DEFAULT 'Satisfied Scholars &' CHECK (char_length(heading_plain) <= 120),
+  heading_highlight TEXT NOT NULL DEFAULT 'Proven Outcomes' CHECK (char_length(heading_highlight) <= 120),
+  show_rating BOOLEAN NOT NULL DEFAULT TRUE,
+  rating_text TEXT NOT NULL DEFAULT '4.9 / 5.0 Scholar Rating' CHECK (char_length(rating_text) <= 80),
+  updated_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS trg_impact_section_settings_updated_at ON public.impact_section_settings;
+CREATE TRIGGER trg_impact_section_settings_updated_at
+  BEFORE UPDATE ON public.impact_section_settings
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.impact_metrics (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  value INTEGER NOT NULL CHECK (value BETWEEN 0 AND 100000000),
+  suffix TEXT NOT NULL DEFAULT '' CHECK (char_length(suffix) <= 8),
+  label TEXT NOT NULL CHECK (char_length(label) BETWEEN 2 AND 120),
+  detail TEXT NOT NULL DEFAULT '' CHECK (char_length(detail) <= 300),
+  display_order INTEGER NOT NULL DEFAULT 1,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  updated_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_impact_metrics_active_order ON public.impact_metrics(is_active, display_order);
+
+DROP TRIGGER IF EXISTS trg_impact_metrics_updated_at ON public.impact_metrics;
+CREATE TRIGGER trg_impact_metrics_updated_at
+  BEFORE UPDATE ON public.impact_metrics
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+ALTER TABLE public.impact_section_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.impact_metrics ENABLE ROW LEVEL SECURITY;
+
+GRANT ALL ON public.impact_section_settings, public.impact_metrics TO service_role;
+GRANT SELECT ON public.impact_section_settings, public.impact_metrics TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.impact_section_settings, public.impact_metrics TO authenticated;
+
+DROP POLICY IF EXISTS "Public can read impact settings" ON public.impact_section_settings;
+CREATE POLICY "Public can read impact settings"
+  ON public.impact_section_settings FOR SELECT
+  TO anon, authenticated
+  USING (TRUE);
+
+DROP POLICY IF EXISTS "Content admins can manage impact settings" ON public.impact_section_settings;
+CREATE POLICY "Content admins can manage impact settings"
+  ON public.impact_section_settings FOR ALL
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']))
+  WITH CHECK (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+DROP POLICY IF EXISTS "Public can read active impact metrics" ON public.impact_metrics;
+CREATE POLICY "Public can read active impact metrics"
+  ON public.impact_metrics FOR SELECT
+  TO anon, authenticated
+  USING (is_active = TRUE);
+
+DROP POLICY IF EXISTS "Content admins can read all impact metrics" ON public.impact_metrics;
+CREATE POLICY "Content admins can read all impact metrics"
+  ON public.impact_metrics FOR SELECT
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+DROP POLICY IF EXISTS "Content admins can manage impact metrics" ON public.impact_metrics;
+CREATE POLICY "Content admins can manage impact metrics"
+  ON public.impact_metrics FOR ALL
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']))
+  WITH CHECK (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+-- Seed: the section exactly as it currently appears on the website.
+-- Idempotent (fixed IDs / unique key + ON CONFLICT DO NOTHING).
+INSERT INTO public.impact_section_settings (site_key) VALUES ('default')
+ON CONFLICT (site_key) DO NOTHING;
+
+INSERT INTO public.impact_metrics (id, value, suffix, label, detail, display_order, is_active)
+VALUES
+  ('00000000-0000-4000-8000-000000000101', 500, '+', 'Satisfied Scholars & Researchers', 'Doctoral candidates, faculty, and independent investigators guided across disciplines.', 1, TRUE),
+  ('00000000-0000-4000-8000-000000000102', 150, '+', 'Manuscripts & Publications Guided', 'Structured scientific writing, peer-review readiness, and journal submission support.', 2, TRUE),
+  ('00000000-0000-4000-8000-000000000103', 98, '%', 'Scholar Satisfaction Rate', 'Consistent positive feedback across mentorship cohorts, editing, and IPR advisory.', 3, TRUE),
+  ('00000000-0000-4000-8000-000000000104', 40, '+', 'Seminars, Webinars & IPR Clinics', 'Interactive academic sessions on research methodology, analytics, and patent filing.', 4, TRUE)
+ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================================
+-- 19. LinkedIn Posts (homepage "LinkedIn Highlights & Community Posts")
+-- Run this once in the Supabase SQL editor on an existing database.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.linkedin_posts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL CHECK (char_length(title) BETWEEN 2 AND 160),
+  category TEXT NOT NULL DEFAULT 'Community' CHECK (char_length(category) BETWEEN 1 AND 40),
+  -- Only LinkedIn's own embed URLs are accepted, so this can safely be used as an iframe src.
+  embed_url TEXT NOT NULL CHECK (embed_url ~ '^https://www\.linkedin\.com/embed/feed/update/urn:li:(share|ugcPost|activity):[0-9]{10,25}$'),
+  display_order INTEGER NOT NULL DEFAULT 1,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  updated_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_linkedin_posts_active_order ON public.linkedin_posts(is_active, display_order);
+
+DROP TRIGGER IF EXISTS trg_linkedin_posts_updated_at ON public.linkedin_posts;
+CREATE TRIGGER trg_linkedin_posts_updated_at
+  BEFORE UPDATE ON public.linkedin_posts
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+ALTER TABLE public.linkedin_posts ENABLE ROW LEVEL SECURITY;
+
+GRANT ALL ON public.linkedin_posts TO service_role;
+GRANT SELECT ON public.linkedin_posts TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.linkedin_posts TO authenticated;
+
+DROP POLICY IF EXISTS "Public can read active linkedin posts" ON public.linkedin_posts;
+CREATE POLICY "Public can read active linkedin posts"
+  ON public.linkedin_posts FOR SELECT
+  TO anon, authenticated
+  USING (is_active = TRUE);
+
+DROP POLICY IF EXISTS "Content admins can read all linkedin posts" ON public.linkedin_posts;
+CREATE POLICY "Content admins can read all linkedin posts"
+  ON public.linkedin_posts FOR SELECT
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+DROP POLICY IF EXISTS "Content admins can manage linkedin posts" ON public.linkedin_posts;
+CREATE POLICY "Content admins can manage linkedin posts"
+  ON public.linkedin_posts FOR ALL
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']))
+  WITH CHECK (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+-- Seed: the posts currently shown on the website (idempotent).
+INSERT INTO public.linkedin_posts (id, title, category, embed_url, display_order, is_active)
+VALUES
+  ('00000000-0000-4000-8000-000000000201', 'Scholarly Research & Publication Milestone', 'Research Update', 'https://www.linkedin.com/embed/feed/update/urn:li:share:7531952862495617024', 1, TRUE),
+  ('00000000-0000-4000-8000-000000000202', 'Academic Mentorship & Community Highlight', 'Mentorship', 'https://www.linkedin.com/embed/feed/update/urn:li:share:7526977371355287554', 2, TRUE),
+  ('00000000-0000-4000-8000-000000000203', 'In-Depth Research & Innovation Feature', 'Featured Post', 'https://www.linkedin.com/embed/feed/update/urn:li:share:7526088507560353793', 3, TRUE),
+  ('00000000-0000-4000-8000-000000000204', 'Scientific Writing & Editorial Excellence', 'Scientific Writing', 'https://www.linkedin.com/embed/feed/update/urn:li:share:7521135296730800128', 4, TRUE),
+  ('00000000-0000-4000-8000-000000000205', 'Scholarly Collaboration & Outreach', 'Collaboration', 'https://www.linkedin.com/embed/feed/update/urn:li:share:7521068145558593536', 5, TRUE),
+  ('00000000-0000-4000-8000-000000000206', 'Research Community Announcement', 'Announcement', 'https://www.linkedin.com/embed/feed/update/urn:li:share:7514934256284946432', 6, TRUE),
+  ('00000000-0000-4000-8000-000000000207', 'Academic Workshop & Training Insights', 'Workshop', 'https://www.linkedin.com/embed/feed/update/urn:li:share:7508587672534421504', 7, TRUE),
+  ('00000000-0000-4000-8000-000000000208', 'Research Impact & Scholarly Dialogue', 'UGC Spotlight', 'https://www.linkedin.com/embed/feed/update/urn:li:ugcPost:7504928000803713024', 8, TRUE),
+  ('00000000-0000-4000-8000-000000000209', 'IPR & Innovation Awareness Initiative', 'IPR & Innovation', 'https://www.linkedin.com/embed/feed/update/urn:li:share:7503368457845891072', 9, TRUE),
+  ('00000000-0000-4000-8000-000000000210', 'Global Research Publications & SARIF', 'Community', 'https://www.linkedin.com/embed/feed/update/urn:li:share:7501684075460620289', 10, TRUE)
+ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================================
+-- 20. LinkedIn feed visibility switch (hide/show the whole homepage section)
+-- Run this once in the Supabase SQL editor on an existing database.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.linkedin_feed_settings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  site_key TEXT NOT NULL UNIQUE DEFAULT 'default',
+  is_visible BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS trg_linkedin_feed_settings_updated_at ON public.linkedin_feed_settings;
+CREATE TRIGGER trg_linkedin_feed_settings_updated_at
+  BEFORE UPDATE ON public.linkedin_feed_settings
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+ALTER TABLE public.linkedin_feed_settings ENABLE ROW LEVEL SECURITY;
+
+GRANT ALL ON public.linkedin_feed_settings TO service_role;
+GRANT SELECT ON public.linkedin_feed_settings TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.linkedin_feed_settings TO authenticated;
+
+DROP POLICY IF EXISTS "Public can read linkedin feed settings" ON public.linkedin_feed_settings;
+CREATE POLICY "Public can read linkedin feed settings"
+  ON public.linkedin_feed_settings FOR SELECT
+  TO anon, authenticated
+  USING (TRUE);
+
+DROP POLICY IF EXISTS "Content admins can manage linkedin feed settings" ON public.linkedin_feed_settings;
+CREATE POLICY "Content admins can manage linkedin feed settings"
+  ON public.linkedin_feed_settings FOR ALL
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']))
+  WITH CHECK (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+INSERT INTO public.linkedin_feed_settings (site_key, is_visible) VALUES ('default', TRUE)
+ON CONFLICT (site_key) DO NOTHING;

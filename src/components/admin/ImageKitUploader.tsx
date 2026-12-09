@@ -20,6 +20,8 @@ interface ImageKitUploaderProps {
   altText?: string;
   label?: string;
   variant?: "banner" | "avatar";
+  /** "contain" shows the whole image (e.g. certificates); "cover" crops to fill. */
+  fit?: "cover" | "contain";
   onUploaded: (result: UploadedImageResult) => void;
   onRemove?: () => void;
 }
@@ -30,6 +32,7 @@ export function ImageKitUploader({
   altText = "",
   label = "Image",
   variant = "banner",
+  fit = "cover",
   onUploaded,
   onRemove,
 }: ImageKitUploaderProps) {
@@ -170,12 +173,16 @@ export function ImageKitUploader({
           </div>
         ) : (
           <div className="relative overflow-hidden rounded-lg border border-soft-grey bg-ivory/50">
-            <div className="relative h-44 w-full">
+            <div
+              className={`relative w-full ${
+                fit === "contain" ? "h-64 bg-white" : "h-44"
+              }`}
+            >
               <Image
                 src={value}
                 alt={altText || label}
                 fill
-                className="object-cover"
+                className={fit === "contain" ? "object-contain p-2" : "object-cover"}
                 unoptimized={value.startsWith("http")}
               />
             </div>

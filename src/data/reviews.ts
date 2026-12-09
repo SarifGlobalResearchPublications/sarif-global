@@ -13,7 +13,7 @@ export interface ScholarReview {
   readonly discipline: string;
   readonly rating: number;
   readonly quote: string;
-  readonly outcome: string;
+  readonly outcome?: string;
 }
 
 export interface LinkedInEmbedPost {
