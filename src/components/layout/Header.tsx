@@ -4,25 +4,33 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Megaphone, Menu, X } from "lucide-react";
 import { useJoinModal } from "@/components/common/JoinModalProvider";
+import { AnnouncementsMenu } from "@/components/layout/AnnouncementsMenu";
 import { HEADER_CTA, NAV_ITEMS } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/cn";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
+import type { AnnouncementMenuItem } from "@/types/cms";
 
 /**
  * Primary institutional navigation header for SARIF.
  * Features the official emblem, brand lockup, gold editorial divider,
  * desktop navigation with active gold indicator, and responsive mobile drawer.
  */
-export function Header() {
+export function Header({
+  announcements = [],
+}: {
+  announcements?: readonly AnnouncementMenuItem[];
+}) {
   const headerRef = useRef<HTMLElement>(null);
   const pathname = usePathname();
   const { openJoinModal } = useJoinModal();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeHash, setActiveHash] = useState<string>("");
+  const newAnnouncements = announcements.filter((a) => a.is_new).length;
+  const announcementsActive = pathname?.startsWith("/announcements") ?? false;
 
   useEffect(() => {
     const header = headerRef.current;
@@ -202,6 +210,8 @@ export function Header() {
 
           {/* Right: Desktop CTA + Tablet CTA & Mobile Menu Toggle */}
           <div data-header-item className="flex shrink-0 items-center gap-3">
+            <AnnouncementsMenu items={announcements} />
+
             <button
               type="button"
               onClick={openJoinModal}
@@ -234,7 +244,7 @@ export function Header() {
         className={cn(
           "overflow-hidden border-t border-soft-grey bg-ivory transition-all duration-300 ease-in-out lg:hidden",
           mobileOpen
-            ? "max-h-[28rem] opacity-100"
+            ? "max-h-[32rem] opacity-100"
             : "pointer-events-none max-h-0 border-t-0 opacity-0"
         )}
       >
@@ -268,6 +278,33 @@ export function Header() {
               </Link>
             );
           })}
+
+          <Link
+            href="/announcements"
+            onClick={() => handleNavClick("/announcements")}
+            aria-current={announcementsActive ? "page" : undefined}
+            tabIndex={mobileOpen ? 0 : -1}
+            className={cn(
+              "flex items-center justify-between rounded-button px-3.5 py-2.5 font-body text-[15px] transition-colors duration-150",
+              announcementsActive
+                ? "bg-white font-semibold text-navy shadow-sm ring-1 ring-soft-grey"
+                : "font-medium text-navy/85 hover:bg-white/70 hover:text-navy"
+            )}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Megaphone className="h-4 w-4 text-gold" aria-hidden="true" />
+              Announcements
+            </span>
+            {newAnnouncements > 0 ? (
+              <span className="rounded-full bg-red-600 px-2 py-0.5 font-body text-[10px] font-bold uppercase tracking-wider text-white">
+                {newAnnouncements} new
+              </span>
+            ) : (
+              announcementsActive && (
+                <span className="h-1.5 w-6 rounded-full bg-gold" aria-hidden="true" />
+              )
+            )}
+          </Link>
 
           <div className="mt-3 border-t border-soft-grey pt-3 sm:hidden">
             <button

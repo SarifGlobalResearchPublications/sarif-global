@@ -22,6 +22,11 @@ interface ImageKitUploaderProps {
   variant?: "banner" | "avatar";
   /** "contain" shows the whole image (e.g. certificates); "cover" crops to fill. */
   fit?: "cover" | "contain";
+  /**
+   * Show the preview in the same ratio the website uses (e.g. "16:9"), so the
+   * admin sees exactly what will be shown. Overrides the fixed preview height.
+   */
+  aspect?: "16:9";
   onUploaded: (result: UploadedImageResult) => void;
   onRemove?: () => void;
 }
@@ -33,6 +38,7 @@ export function ImageKitUploader({
   label = "Image",
   variant = "banner",
   fit = "cover",
+  aspect,
   onUploaded,
   onRemove,
 }: ImageKitUploaderProps) {
@@ -175,7 +181,11 @@ export function ImageKitUploader({
           <div className="relative overflow-hidden rounded-lg border border-soft-grey bg-ivory/50">
             <div
               className={`relative w-full ${
-                fit === "contain" ? "h-64 bg-white" : "h-44"
+                aspect === "16:9"
+                  ? "aspect-[16/9] bg-ivory"
+                  : fit === "contain"
+                  ? "h-64 bg-white"
+                  : "h-44"
               }`}
             >
               <Image
@@ -225,6 +235,7 @@ export function ImageKitUploader({
           </span>
           <span className="font-body text-xs text-charcoal/60">
             PNG, JPG, WebP up to 10 MB
+            {aspect === "16:9" && " · Best size 1600 × 900 (16:9)"}
           </span>
         </button>
       )}

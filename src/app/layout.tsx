@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import { PublicSiteChrome } from "@/components/layout/PublicSiteChrome";
-import { getWebsiteSettings } from "@/lib/cms";
+import {
+  getAnnouncementSettings,
+  getLiveAnnouncements,
+  getWebsiteSettings,
+} from "@/lib/cms";
+import type { AnnouncementMenuItem } from "@/types/cms";
 import "./globals.css";
 
 const playfairDisplay = Playfair_Display({
@@ -20,7 +25,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://sarif.org.in"
+    process.env.NEXT_PUBLIC_SITE_URL || "https://www.sarifinnovation.com"
   ),
   title: {
     default: "SARIF | Scholarly Advancement & Research Innovation Forum",
@@ -72,7 +77,23 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const settings = await getWebsiteSettings();
+  const [settings, announcementSettings] = await Promise.all([
+    getWebsiteSettings(),
+    getAnnouncementSettings(),
+  ]);
+  // Header menu lists the same announcements as the homepage section: same
+  // count (admin "Show latest") and order (pinned first, then newest).
+  const latest = await getLiveAnnouncements(1, announcementSettings.home_count);
+  // Only what the header menu needs, to keep the client payload small.
+  const announcements: AnnouncementMenuItem[] = latest.items.map((a) => ({
+    slug: a.slug,
+    title: a.title,
+    published_at: a.published_at,
+    is_new: a.is_new,
+    is_pinned: a.is_pinned,
+    badge_label: a.badge_label,
+    badge_color: a.badge_color,
+  }));
 
   return (
     <html
@@ -80,7 +101,9 @@ export default async function RootLayout({
       className={`${playfairDisplay.variable} ${inter.variable}`}
     >
       <body className="flex min-h-screen flex-col bg-ivory font-body text-charcoal antialiased">
-        <PublicSiteChrome settings={settings}>{children}</PublicSiteChrome>
+        <PublicSiteChrome settings={settings} announcements={announcements}>
+          {children}
+        </PublicSiteChrome>
       </body>
     </html>
   );

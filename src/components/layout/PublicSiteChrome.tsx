@@ -8,14 +8,16 @@ import { PageTransitionLoader } from "@/components/common/PageTransitionLoader";
 import { SmoothScrollProvider } from "@/components/common/SmoothScrollProvider";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
-import type { WebsiteSettingsRecord } from "@/types/cms";
+import type { AnnouncementMenuItem, WebsiteSettingsRecord } from "@/types/cms";
 
 export function PublicSiteChrome({
   children,
   settings,
+  announcements = [],
 }: {
   children: ReactNode;
   settings?: WebsiteSettingsRecord | null;
+  announcements?: AnnouncementMenuItem[];
 }) {
   const pathname = usePathname();
   const isAdmin = pathname?.startsWith("/admin");
@@ -27,7 +29,7 @@ export function PublicSiteChrome({
   return (
     <SmoothScrollProvider>
       <JoinModalProvider>
-        <Header />
+        <Header announcements={announcements} />
         <div className="relative flex-1">
           {children}
           <PageTransitionLoader />

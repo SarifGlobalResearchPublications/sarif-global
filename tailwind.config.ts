@@ -5,6 +5,8 @@ const config: Config = {
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/styles/**/*.{js,ts,jsx,tsx,mdx}",
+    // Class names kept in helpers (e.g. announcement badge colours).
+    "./src/lib/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     screens: {

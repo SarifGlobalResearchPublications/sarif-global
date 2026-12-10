@@ -27,6 +27,7 @@ import {
   UserCheck,
   Users,
   X,
+  Megaphone,
 } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import type { AdminProfile, AdminRoleName } from "@/types/cms";
@@ -79,6 +80,12 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [
     label: "Impact Statistics",
     href: "/admin/impact",
     icon: TrendingUp,
+    roles: ["super_admin", "content_manager"],
+  },
+  {
+    label: "Announcements",
+    href: "/admin/announcements",
+    icon: Megaphone,
     roles: ["super_admin", "content_manager"],
   },
   {

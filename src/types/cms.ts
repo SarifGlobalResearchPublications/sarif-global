@@ -306,3 +306,82 @@ export interface LinkedInPostRecord {
   created_at: string;
   updated_at: string;
 }
+
+export type AnnouncementBadgeColor =
+  | "gold"
+  | "navy"
+  | "green"
+  | "red"
+  | "blue"
+  | "purple";
+
+export interface AnnouncementRecord {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  body: string | null;
+  image_url: string | null;
+  image_alt: string | null;
+  imagekit_file_id: string | null;
+  badge_label: string | null;
+  badge_color: AnnouncementBadgeColor;
+  show_new_badge: boolean;
+  new_badge_days: number;
+  link_url: string | null;
+  link_label: string | null;
+  is_pinned: boolean;
+  is_published: boolean;
+  published_at: string;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A live announcement as served to the public site. */
+export interface LiveAnnouncement extends AnnouncementRecord {
+  /** Computed on the server: the "NEW" tag is still within its window. */
+  is_new: boolean;
+}
+
+export type AnnouncementHomeLayout = "featured" | "grid";
+
+/** Which homepage section the announcements section comes after. */
+export type AnnouncementHomePosition =
+  | "after_hero"
+  | "after_about"
+  | "after_services"
+  | "after_activities"
+  | "after_purpose"
+  | "after_impact"
+  | "after_reviews"
+  | "after_certificates"
+  | "after_leadership"
+  | "after_membership";
+
+/** Minimal announcement data for the header menu. */
+export interface AnnouncementMenuItem {
+  slug: string;
+  title: string;
+  published_at: string;
+  is_new: boolean;
+  is_pinned: boolean;
+  badge_label: string | null;
+  badge_color: AnnouncementBadgeColor;
+}
+
+export interface AnnouncementSettings {
+  show_on_home: boolean;
+  home_count: number;
+  /** featured = big first card + list; grid = equal cards */
+  home_layout: AnnouncementHomeLayout;
+  /** Place on the homepage: after which section. */
+  home_position: AnnouncementHomePosition;
+  eyebrow: string;
+  heading_plain: string;
+  heading_highlight: string;
+  subtitle: string;
+  page_heading_plain: string;
+  page_heading_highlight: string;
+  page_subtitle: string;
+}

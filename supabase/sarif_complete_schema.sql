@@ -1478,3 +1478,220 @@ CREATE POLICY "Content admins can manage linkedin feed settings"
 
 INSERT INTO public.linkedin_feed_settings (site_key, is_visible) VALUES ('default', TRUE)
 ON CONFLICT (site_key) DO NOTHING;
+
+-- ============================================================================
+-- 21. Announcements (admin-managed; homepage section + /announcements page)
+-- Run this once in the Supabase SQL editor on an existing database.
+-- Safe to re-run.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.announcements (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 90),
+  title TEXT NOT NULL CHECK (char_length(title) BETWEEN 3 AND 180),
+  summary TEXT CHECK (summary IS NULL OR char_length(summary) <= 320),
+  body TEXT CHECK (body IS NULL OR char_length(body) <= 8000),
+  image_url TEXT,
+  image_alt TEXT,
+  imagekit_file_id TEXT,
+  -- Custom badge, e.g. "Important", "Event", "Deadline"
+  badge_label TEXT CHECK (badge_label IS NULL OR char_length(badge_label) <= 30),
+  badge_color TEXT NOT NULL DEFAULT 'gold'
+    CHECK (badge_color IN ('gold', 'navy', 'green', 'red', 'blue', 'purple')),
+  -- "NEW" tag: shown for new_badge_days days after published_at
+  show_new_badge BOOLEAN NOT NULL DEFAULT TRUE,
+  new_badge_days INTEGER NOT NULL DEFAULT 7 CHECK (new_badge_days BETWEEN 1 AND 365),
+  -- Optional call-to-action button
+  link_url TEXT,
+  link_label TEXT CHECK (link_label IS NULL OR char_length(link_label) <= 40),
+  is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
+  is_published BOOLEAN NOT NULL DEFAULT TRUE,
+  published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ,
+  created_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  updated_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT announcements_expiry_after_publish
+    CHECK (expires_at IS NULL OR expires_at > published_at)
+);
+
+CREATE INDEX IF NOT EXISTS idx_announcements_public_order
+  ON public.announcements(is_published, is_pinned DESC, published_at DESC);
+
+DROP TRIGGER IF EXISTS trg_announcements_updated_at ON public.announcements;
+CREATE TRIGGER trg_announcements_updated_at
+  BEFORE UPDATE ON public.announcements
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
+
+GRANT ALL ON public.announcements TO service_role;
+GRANT SELECT ON public.announcements TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.announcements TO authenticated;
+
+-- Public sees only published, already-live, not-yet-expired announcements.
+DROP POLICY IF EXISTS "Public can read live announcements" ON public.announcements;
+CREATE POLICY "Public can read live announcements"
+  ON public.announcements FOR SELECT
+  TO anon, authenticated
+  USING (
+    is_published = TRUE
+    AND published_at <= NOW()
+    AND (expires_at IS NULL OR expires_at > NOW())
+  );
+
+DROP POLICY IF EXISTS "Content admins can read all announcements" ON public.announcements;
+CREATE POLICY "Content admins can read all announcements"
+  ON public.announcements FOR SELECT
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+DROP POLICY IF EXISTS "Content admins can manage announcements" ON public.announcements;
+CREATE POLICY "Content admins can manage announcements"
+  ON public.announcements FOR ALL
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']))
+  WITH CHECK (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+-- Section settings (single row, site_key = 'default')
+CREATE TABLE IF NOT EXISTS public.announcement_settings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  site_key TEXT NOT NULL UNIQUE DEFAULT 'default',
+  show_on_home BOOLEAN NOT NULL DEFAULT TRUE,
+  home_count INTEGER NOT NULL DEFAULT 5 CHECK (home_count BETWEEN 1 AND 12),
+  updated_by UUID REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS trg_announcement_settings_updated_at ON public.announcement_settings;
+CREATE TRIGGER trg_announcement_settings_updated_at
+  BEFORE UPDATE ON public.announcement_settings
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+ALTER TABLE public.announcement_settings ENABLE ROW LEVEL SECURITY;
+
+GRANT ALL ON public.announcement_settings TO service_role;
+GRANT SELECT ON public.announcement_settings TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.announcement_settings TO authenticated;
+
+DROP POLICY IF EXISTS "Public can read announcement settings" ON public.announcement_settings;
+CREATE POLICY "Public can read announcement settings"
+  ON public.announcement_settings FOR SELECT
+  TO anon, authenticated
+  USING (TRUE);
+
+DROP POLICY IF EXISTS "Content admins can manage announcement settings" ON public.announcement_settings;
+CREATE POLICY "Content admins can manage announcement settings"
+  ON public.announcement_settings FOR ALL
+  TO authenticated
+  USING (public.has_admin_role(ARRAY['super_admin', 'content_manager']))
+  WITH CHECK (public.has_admin_role(ARRAY['super_admin', 'content_manager']));
+
+INSERT INTO public.announcement_settings (site_key, show_on_home, home_count)
+VALUES ('default', TRUE, 5)
+ON CONFLICT (site_key) DO NOTHING;
+
+-- ============================================================================
+-- Sample announcements (demo content). Titles start with "SAMPLE –" and ids
+-- with 00000000-0000-4000-8000-0000000004, so they are easy to find and delete:
+--   DELETE FROM public.announcements
+--   WHERE id::text LIKE '00000000-0000-4000-8000-0000000004%';
+-- Safe to re-run.
+-- ============================================================================
+INSERT INTO public.announcements
+  (id, slug, title, summary, body, image_url, image_alt, badge_label, badge_color,
+   show_new_badge, new_badge_days, link_url, link_label, is_pinned, is_published, published_at)
+VALUES
+  ('00000000-0000-4000-8000-000000000401', 'sample-international-webinar-research-methodology',
+   'SAMPLE – International Webinar on Research Methodology & Scientific Writing',
+   'A two-day online webinar for research scholars and faculty on designing studies, writing manuscripts and choosing the right journal.',
+   E'SARIF invites research scholars, faculty members and postgraduate students to a two-day international webinar on research methodology and scientific writing.\n\nSessions cover research design, literature review, data presentation, manuscript structure and journal selection, followed by a live Q&A with subject experts.\n\nParticipation is free for SARIF members. E-certificates will be issued to all registered participants who attend both days.',
+   '/images/about/Scientific_Writing.png', 'Scientific writing webinar', 'Event', 'blue',
+   TRUE, 10, '/contact', 'Register Now', TRUE, TRUE, NOW() - INTERVAL '1 day'),
+
+  ('00000000-0000-4000-8000-000000000402', 'sample-call-for-papers-multidisciplinary-journal',
+   'SAMPLE – Call for Papers: SARIF Multidisciplinary Research Journal, Vol. 3',
+   'Original research articles, reviews and short communications are invited across all disciplines for the upcoming volume.',
+   E'Manuscripts are invited for Volume 3 of the SARIF Multidisciplinary Research Journal.\n\nWe welcome original research articles, review papers and short communications in life sciences, engineering, social sciences, management and humanities. All submissions go through double-blind peer review.\n\nPlease follow the author guidelines and send your manuscript before the submission deadline.',
+   '/images/about/research_support.png', 'Call for papers', 'Deadline', 'red',
+   TRUE, 7, NULL, NULL, FALSE, TRUE, NOW() - INTERVAL '2 days'),
+
+  ('00000000-0000-4000-8000-000000000403', 'sample-membership-applications-open-2027',
+   'SAMPLE – Membership Applications Open for 2027',
+   'Join SARIF as a student, scholar or institutional member and get access to workshops, mentoring and publication support.',
+   E'Applications for SARIF membership for the year 2027 are now open.\n\nMembers receive priority access to workshops and webinars, research mentoring, publication guidance and discounts on SARIF programmes.\n\nVisit the Membership page to choose a category and apply online.',
+   '/images/become_member_bg.png', 'SARIF membership', 'Admission', 'green',
+   TRUE, 7, '/membership', 'Apply Now', FALSE, TRUE, NOW() - INTERVAL '4 days'),
+
+  ('00000000-0000-4000-8000-000000000404', 'sample-workshop-patent-filing-ipr',
+   'SAMPLE – Workshop on Patent Filing & Intellectual Property Rights',
+   'A hands-on workshop on patent searching, drafting and filing, design registration and copyright for researchers.',
+   E'This hands-on workshop introduces researchers to the basics of intellectual property rights.\n\nTopics include prior-art searching, drafting a patent specification, the filing process in India, design registration and copyright protection for academic work.\n\nSeats are limited. Early registration is recommended.',
+   '/images/about/Intellectual_Property.png', 'IPR workshop', 'Workshop', 'purple',
+   TRUE, 7, NULL, NULL, FALSE, TRUE, NOW() - INTERVAL '12 days'),
+
+  ('00000000-0000-4000-8000-000000000405', 'sample-best-research-paper-award-2026-results',
+   'SAMPLE – Results Announced: Best Research Paper Award 2026',
+   'Congratulations to all winners of the SARIF Best Research Paper Award 2026. The full list of awardees is now available.',
+   E'SARIF is pleased to announce the results of the Best Research Paper Award 2026.\n\nWe thank all participants and the review committee for their efforts. Winners will receive their certificates by email within two weeks.',
+   NULL, NULL, 'Result', 'gold',
+   TRUE, 7, NULL, NULL, FALSE, TRUE, NOW() - INTERVAL '20 days'),
+
+  ('00000000-0000-4000-8000-000000000406', 'sample-office-closed-public-holiday',
+   'SAMPLE – Office Closed on Account of Public Holiday',
+   'The SARIF office will remain closed for the public holiday. Online services and email support will continue as usual.',
+   E'The SARIF office will remain closed on account of the public holiday.\n\nOnline services, email support and submissions will continue as usual. Queries received during the closure will be answered on the next working day.',
+   NULL, NULL, 'Notice', 'navy',
+   TRUE, 7, NULL, NULL, FALSE, TRUE, NOW() - INTERVAL '30 days'),
+
+  ('00000000-0000-4000-8000-000000000407', 'sample-faculty-development-programme-data-analytics',
+   'SAMPLE – Faculty Development Programme on Data Analytics',
+   'A one-week FDP on statistical analysis and data visualisation for research, with practical sessions.',
+   E'SARIF is organising a one-week Faculty Development Programme on data analytics for research.\n\nThe programme covers descriptive and inferential statistics, data cleaning, visualisation and interpretation of results, with practical sessions every day.',
+   '/images/about/Data_Analytics.png', 'Data analytics FDP', 'Event', 'blue',
+   TRUE, 7, NULL, NULL, FALSE, TRUE, NOW() - INTERVAL '45 days')
+ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================================
+-- 22. Announcements: editable section text (homepage section + /announcements)
+-- Run this once in the Supabase SQL editor on an existing database.
+-- Safe to re-run.
+-- ============================================================================
+ALTER TABLE public.announcement_settings
+  ADD COLUMN IF NOT EXISTS eyebrow TEXT NOT NULL DEFAULT 'News & Updates'
+    CHECK (char_length(eyebrow) BETWEEN 1 AND 40),
+  ADD COLUMN IF NOT EXISTS heading_plain TEXT NOT NULL DEFAULT 'Latest'
+    CHECK (char_length(heading_plain) <= 60),
+  ADD COLUMN IF NOT EXISTS heading_highlight TEXT NOT NULL DEFAULT 'Announcements'
+    CHECK (char_length(heading_highlight) <= 60),
+  ADD COLUMN IF NOT EXISTS subtitle TEXT NOT NULL
+    DEFAULT 'Events, calls for papers, deadlines and notices from SARIF.'
+    CHECK (char_length(subtitle) <= 240),
+  ADD COLUMN IF NOT EXISTS page_heading_plain TEXT NOT NULL DEFAULT 'Announcements &'
+    CHECK (char_length(page_heading_plain) <= 60),
+  ADD COLUMN IF NOT EXISTS page_heading_highlight TEXT NOT NULL DEFAULT 'Notices'
+    CHECK (char_length(page_heading_highlight) <= 60),
+  ADD COLUMN IF NOT EXISTS page_subtitle TEXT NOT NULL
+    DEFAULT 'Events, webinars, calls for papers, deadlines, results and important notices from SARIF.'
+    CHECK (char_length(page_subtitle) <= 240);
+
+-- ============================================================================
+-- 23. Announcements: homepage layout ("featured" = big first card + list,
+--     "grid" = equal cards). Run once in the Supabase SQL editor. Safe to re-run.
+-- ============================================================================
+ALTER TABLE public.announcement_settings
+  ADD COLUMN IF NOT EXISTS home_layout TEXT NOT NULL DEFAULT 'featured'
+    CHECK (home_layout IN ('featured', 'grid'));
+
+-- ============================================================================
+-- 24. Announcements: where the section sits on the homepage.
+-- Run once in the Supabase SQL editor. Safe to re-run.
+-- ============================================================================
+ALTER TABLE public.announcement_settings
+  ADD COLUMN IF NOT EXISTS home_position TEXT NOT NULL DEFAULT 'after_hero'
+    CHECK (home_position IN (
+      'after_hero', 'after_about', 'after_services', 'after_activities',
+      'after_purpose', 'after_impact', 'after_reviews', 'after_certificates',
+      'after_leadership', 'after_membership'
+    ));

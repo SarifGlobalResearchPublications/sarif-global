@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
   const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://sarif-global.netlify.app";
+    process.env.NEXT_PUBLIC_SITE_URL || "https://www.sarifinnovation.com";
 
   return {
     rules: {

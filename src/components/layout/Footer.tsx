@@ -14,6 +14,7 @@ const FOOTER_LINKS = [
   { label: "Our Services", href: "/services" },
   { label: "Activities", href: "/activities" },
   { label: "Gallery", href: "/gallery" },
+  { label: "Announcements", href: "/announcements" },
   { label: "Membership", href: "/membership" },
   { label: "Contact", href: "/contact" },
 ] as const;
